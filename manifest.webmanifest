@@ -1,0 +1,17 @@
+{
+  "name": "Spellbound: Word Games",
+  "short_name": "Spellbound",
+  "description": "Three word games in one: word search, word scramble and make words. Daily challenge, levels and themes.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e8452c",
+  "theme_color": "#e8452c",
+  "categories": ["games", "education", "puzzle"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

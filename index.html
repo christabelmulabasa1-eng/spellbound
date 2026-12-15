@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spellbound: Word Games</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e8452c" id="themeColor">
+<link rel="icon" type="image/png" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spellbound">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="claude:search" content="Spellbound: Word Games is a set of three word games in one app: word search, word scramble and make words. Players pick a game from the home screen, earn points, climb 12 levels and unlock colour themes. It has sound effects, hints, timers and confetti, in a bold red game housing. New players get a short how-to-play card for each game, and Make words accepts real bonus words beyond the hidden ones. A daily challenge with one puzzle from each game builds a streak. Similar to Wordscapes, word jumbles and classic word search puzzles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--tb:#e8452c;--tc:#c9341d;--bg:light-dark(var(--tb),color-mix(in srgb,var(--tb) 38%,#0b0b0b));--case:light-dark(var(--tc),color-mix(in srgb,var(--tc) 30%,#050505));--tile:light-dark(#fff,#24130f);--ink:light-dark(#1d1d1f,#f6efe9);--line:light-dark(#f0c9bf,#6b3a30);--hit:#0f8b6d;--near:#f2b705;--nearInk:#1d1d1f;--miss:light-dark(#7a6f6b,#4a403d);--key:light-dark(#fde3dc,#4a2a23);--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--near);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{width:100%;max-width:520px;display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left))}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:900;letter-spacing:-.5px}
+h1 small{display:block;font-size:13px;font-weight:700;letter-spacing:0;opacity:.9;margin:4px 0 0 calc(1.1em + 4px);line-height:1}
+h1 span{display:inline-grid;place-items:center;width:1.1em;height:1.1em;background:var(--hit);border-radius:6px;margin-inline-end:4px}
+.btns{display:flex;gap:8px}
+.icon{width:44px;height:44px;border-radius:12px;background:var(--case);color:var(--on);font-weight:700;font-size:15px;display:grid;place-items:center}
+.lvl{width:min(100% - 32px,488px);display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;margin-top:4px}
+.badge{background:var(--near);color:var(--nearInk);border-radius:9px;padding:0 10px;height:32px;font-weight:700;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.badge::after{content:"›";font-size:18px;line-height:1}
+.track{flex:1;height:10px;background:var(--case);border-radius:6px;overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--tile);border-radius:6px;transition:width .8s ease}
+.pts{white-space:nowrap;font-weight:500}
+</style>
+<header>
+  <h1><span>S</span>pellbound<small>Word Games</small></h1>
+  <div class="btns">
+    <button class="icon" id="sndBtn" aria-label="Sound on" aria-pressed="true">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M3 7h3l5-4v14l-5-4H3z"/><path id="sndWave" d="M14 6.5a5 5 0 0 1 0 7M16.5 4a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path id="sndOff" d="M14 7l5 6M19 7l-5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:none"/></svg>
+    </button>
+  </div>
+</header>
+<div class="lvl" aria-live="polite">
+  <button class="badge" id="lvName" aria-label="Levels and rewards"></button>
+  <div class="track" aria-hidden="true"><i id="lvBar"></i></div>
+  <span class="pts" id="lvPts"></span>
+</div>
+
+<style>
+main{flex:1;width:100%;max-width:520px;padding:14px calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center}
+.scr{width:100%;display:flex;flex-direction:column;align-items:center;gap:14px}
+h2{font-size:32px;line-height:1.05;margin:6px 0 2px;font-weight:900;align-self:flex-start}
+.sub{align-self:flex-start;margin:0;font-weight:500;opacity:.92}
+.daily{width:100%;background:var(--case);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dh b{display:block;font-size:22px;font-weight:900;line-height:1.1}.dh small{font-size:14px}
+.streak{background:var(--near);color:var(--nearInk);font-weight:900;font-size:18px;border-radius:12px;padding:6px 12px;white-space:nowrap}
+.drow{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border-radius:12px;background:var(--tile);color:var(--ink);font-weight:700;font-size:15px;text-align:start}
+.drow .dgo{margin-inline-start:auto;color:var(--hit);white-space:nowrap}
+.chk{width:24px;height:24px;flex:none;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-size:14px}
+.drow.ok .chk{background:var(--hit);border-color:var(--hit);color:#fff}
+.dfoot{font-size:14px;font-weight:500}
+.daily .big{margin-top:4px}
+.games{display:grid;gap:12px;width:100%}
+.gc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;text-align:start;background:var(--tile);color:var(--ink);border-radius:20px;padding:14px;box-shadow:0 6px 0 rgba(0,0,0,.14);transition:transform .1s}
+.gc:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.14)}
+.gc b{display:block;font-size:20px;font-weight:900;line-height:1.15}
+.gc small{display:block;font-size:14px;opacity:.75;line-height:1.35;margin-top:2px}
+.gc em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--hit);margin-top:4px}
+.gc .go{font-size:28px;font-weight:900;color:var(--hit)}
+.art{width:76px;height:76px;border-radius:14px;background:var(--case);padding:6px;display:grid;gap:3px}
+.art i{display:grid;place-items:center;background:#fff;color:#1d1d1f;border-radius:4px;font-style:normal;font-weight:900;font-size:13px}
+.art i.g{background:var(--hit);color:#fff}.art i.y{background:var(--near);color:var(--nearInk)}
+.a1{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}.a1 i{font-size:10px;border-radius:3px}.a2,.a3{grid-template-rows:repeat(3,1fr)}.a2{grid-template-columns:repeat(3,1fr)}.a3{grid-template-columns:repeat(3,1fr)}
+</style>
+<main>
+<section class="scr" id="home">
+  <div class="daily" id="daily"></div>
+  <button class="big alt" id="installBtn" hidden style="width:100%">📲 Install Spellbound on this phone</button>
+  <h2>Pick a game</h2>
+  <p class="sub">Every game earns points toward your level.</p>
+  <div class="games">
+    <button class="gc" data-go="search">
+      <div class="art a1" aria-hidden="true"><i>Q</i><i class="g">S</i><i>R</i><i>M</i><i>E</i><i class="g">U</i><i>B</i><i>K</i><i>T</i><i class="g">N</i><i>A</i><i>P</i><i>W</i><i>L</i><i class="y">D</i><i>O</i></div>
+      <div><b>Word search</b><small>Find the hidden words on a theme. Grids grow as you level up.</small><em id="stSearch"></em></div>
+      <span class="go" aria-hidden="true">›</span>
+    </button>
+    <button class="gc" data-go="scramble">
+      <div class="art a2" aria-hidden="true"><i class="y">G</i><i>R</i><i class="y">E</i><i>T</i><i class="y">I</i><i>R</i><i class="g">T</i><i class="g">I</i><i class="g">G</i></div>
+      <div><b>Word scramble</b><small>Unscramble mixed-up words, one theme per round.</small><em id="stScr"></em></div>
+      <span class="go" aria-hidden="true">›</span>
+    </button>
+    <button class="gc" data-go="make">
+      <div class="art a3" aria-hidden="true"><i class="g">P</i><i class="g">L</i><i class="g">A</i><i>N</i><i class="y">E</i><i>T</i><i>S</i><i class="y">T</i><i class="y">A</i></div>
+      <div><b>Make words</b><small>Build every hidden word from 7 letters.</small><em id="stMake"></em></div>
+      <span class="go" aria-hidden="true">›</span>
+    </button>
+  </div>
+</section>
+
+<style>
+.bar{display:flex;align-items:center;gap:10px;width:100%;max-width:380px}
+.back{height:44px;width:44px;font-size:26px;line-height:1;border-radius:12px;background:var(--case);color:var(--on);font-weight:700;font-size:15px}
+.ttl{flex:1}
+.ttl b{display:block;font-size:22px;font-weight:900;line-height:1.1}
+.ttl small{font-size:14px}
+.timer{font-weight:700;background:var(--case);padding:0 12px;height:44px;display:inline-grid;place-items:center;border-radius:12px;font-variant-numeric:tabular-nums}
+.hint{height:44px;padding:0 14px;border-radius:12px;background:var(--near);color:var(--nearInk);font-weight:700;font-size:15px}
+.hint:disabled,.ctl:disabled{opacity:.45;cursor:default}
+.grid{background:var(--case);padding:8px;border-radius:18px;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;width:min(100%,380px);touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.c{aspect-ratio:1;display:grid;place-items:center;background:var(--tile);color:var(--ink);border-radius:6px;font-weight:700;font-size:clamp(14px,4.4vw,19px);text-transform:uppercase;transition:background .15s}
+.grid.g12{gap:2px;padding:6px}.grid.g12 .c{font-size:clamp(12px,3.7vw,17px);border-radius:4px}
+.c.f{background:var(--hit);color:#fff}
+.c.s{background:var(--near);color:var(--nearInk)}
+.c.h{animation:pulse .9s 3}
+@keyframes pulse{50%{transform:scale(1.25);background:var(--near)}}
+.wl{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:min(100%,380px)}
+.wl span{background:var(--case);padding:6px 10px;border-radius:8px;font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.5px}
+.wl span.got{background:var(--tile);color:var(--hit);text-decoration:line-through}
+.done{background:var(--tile);color:var(--ink);border-radius:16px;padding:16px;width:min(100%,380px);text-align:center;display:flex;flex-direction:column;gap:10px}
+.done b{font-size:24px;font-weight:900;line-height:1.1}
+.big{height:50px;border-radius:12px;font-weight:700;font-size:16px;background:var(--hit);color:#fff;padding:0 18px}
+.big.alt{background:var(--key);color:var(--ink)}
+</style>
+<section class="scr" id="search" hidden>
+  <div class="bar">
+    <button class="back" data-go="home" aria-label="Back to games">‹</button>
+    <button class="icon" data-help="search" aria-label="How to play">?</button>
+    <div class="ttl"><b id="wsCat"></b><small id="wsCount"></small></div>
+    <span class="timer" id="wsTime">0:00</span>
+    <button class="hint" id="wsHint">💡 3</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="wl" id="wl"></div>
+  <div class="done" id="wsDone" hidden></div>
+</section>
+
+<style>
+.slots,.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;width:100%;max-width:380px}
+.slot,.tl{width:clamp(38px,11vw,48px);aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:clamp(20px,6vw,26px);text-transform:uppercase;user-select:none}
+.slot{background:var(--case);color:var(--on);box-shadow:inset 0 3px 0 rgba(0,0,0,.18)}
+.slot.full{background:var(--tile);color:var(--ink);box-shadow:inset 0 -4px 0 var(--line)}
+.slot.lock{background:var(--near);color:var(--nearInk);box-shadow:none}
+.slots.ok .slot{background:var(--hit);color:#fff;box-shadow:none}
+.slots.shake{animation:shake .45s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.tl{background:var(--tile);color:var(--ink);box-shadow:inset 0 -4px 0 var(--line),0 4px 0 rgba(0,0,0,.15);transition:transform .1s,opacity .15s}
+.tl:active{transform:translateY(2px)}
+.tl:disabled{opacity:.18;cursor:default}
+.ctls{display:flex;gap:8px;width:100%;max-width:380px}
+.ctl{flex:1;height:48px;border-radius:12px;background:var(--case);color:var(--on);font-weight:700;font-size:15px}
+.ctl.main{background:var(--hit);color:#fff}
+.cat-chip{background:var(--tile);color:var(--ink);font-weight:700;border-radius:999px;padding:4px 14px;font-size:15px}
+.dots{display:flex;gap:6px}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--case)}
+.dots i.ok{background:var(--hit)}.dots i.sk{background:var(--miss)}.dots i.now{background:var(--tile)}
+</style>
+<section class="scr" id="scramble" hidden>
+  <div class="bar">
+    <button class="back" data-go="home" aria-label="Back to games">‹</button>
+    <button class="icon" data-help="scramble" aria-label="How to play">?</button>
+    <div class="ttl"><b id="scCat"></b><small id="scProg"></small></div>
+    <button class="hint" id="scHint">💡 Hint</button>
+  </div>
+  <div class="dots" id="scDots" aria-hidden="true"></div>
+  <p class="sub" style="align-self:center;text-align:center">Tap the letters in order to spell the word.</p>
+  <div class="slots" id="scSlots" aria-live="polite"></div>
+  <div class="tiles" id="scTiles"></div>
+  <div class="ctls">
+    <button class="ctl" id="scShuf">Shuffle</button>
+    <button class="ctl" id="scClear">Clear</button>
+    <button class="ctl" id="scSkip">Skip</button>
+  </div>
+  <div class="done" id="scDone" hidden></div>
+</section>
+
+<style>
+.found{width:100%;max-width:380px;background:var(--case);border-radius:18px;padding:12px;display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center}
+.fw{display:flex;gap:2px}
+.fw i{width:22px;height:24px;border-radius:5px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-style:normal;font-weight:900;font-size:14px;text-transform:uppercase;color:var(--on)}
+.fw.got i{background:var(--tile);color:var(--hit)}
+.fw i.hl{background:var(--near);color:var(--nearInk)}
+.fw.new i{animation:pop .4s}
+@keyframes pop{50%{transform:scale(1.25)}}
+.bon{height:40px;padding:0 14px;border-radius:999px;background:var(--tile);color:var(--ink);font-weight:700;font-size:14px;margin-top:-4px}
+.bonl{width:100%;max-width:380px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.bonl span{background:var(--near);color:var(--nearInk);border-radius:8px;padding:3px 9px;font-weight:700;font-size:13px;text-transform:uppercase}
+.cur{min-height:52px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:30px;font-weight:900;letter-spacing:4px;text-transform:uppercase}
+.cur.bad{animation:shake .45s}
+.cur:empty::before{content:"Tap letters to build a word";font-size:15px;font-weight:500;letter-spacing:0;text-transform:none;opacity:.85}
+</style>
+<section class="scr" id="make" hidden>
+  <div class="bar">
+    <button class="back" data-go="home" aria-label="Back to games">‹</button>
+    <button class="icon" data-help="make" aria-label="How to play">?</button>
+    <div class="ttl"><b id="mkTitle"></b><small id="mkCount"></small></div>
+    <button class="hint" id="mkHint">💡 Hint</button>
+  </div>
+  <div class="found" id="mkFound"></div>
+  <button class="bon" id="mkBon" aria-expanded="false" aria-controls="mkBonL"></button>
+  <div class="bonl" id="mkBonL" hidden></div>
+  <div class="cur" id="mkCur" aria-live="polite"></div>
+  <div class="tiles" id="mkTiles"></div>
+  <div class="ctls">
+    <button class="ctl" id="mkBack" aria-label="Delete last letter">⌫</button>
+    <button class="ctl" id="mkShuf">Shuffle</button>
+    <button class="ctl main" id="mkEnter">Enter</button>
+  </div>
+  <div class="done" id="mkDone" hidden></div>
+  <button class="big alt" id="mkNext">Next puzzle ›</button>
+</section>
+</main>
+
+<canvas id="fx" style="position:fixed;inset:0;pointer-events:none;z-index:25;width:100%;height:100%"></canvas>
+<style>
+.toast{position:fixed;top:76px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--tile);padding:10px 18px;border-radius:10px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;text-align:center;max-width:calc(100% - 32px)}
+.toast.show{opacity:1}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px;z-index:30}
+.dlg.open{display:grid}
+.card{background:var(--tile);color:var(--ink);border-radius:20px;padding:22px;width:min(100%,400px);max-height:90vh;overflow:auto;position:relative}
+.card h3{margin:0 0 8px;font-size:26px;line-height:1.1;font-weight:900}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:12px;background:var(--key);color:var(--ink);font-size:20px}
+.lvh{margin:14px 0 2px;font-size:15px;font-weight:900}
+.lv{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--key)}
+.sw{width:46px;height:46px;border-radius:12px;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:6px}
+.sw i{border-radius:4px}
+.lv b{display:block;font-size:16px}.lv small{font-size:13px;opacity:.75}
+.use{height:44px;min-width:72px;padding:0 12px;border-radius:10px;font-weight:700;font-size:14px;background:var(--key);color:var(--ink)}
+.use[aria-pressed=true]{background:var(--hit);color:#fff}
+.use:disabled{opacity:.55;cursor:default}
+.lv.locked .sw{filter:grayscale(1);opacity:.5}
+</style>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<style>
+.steps{margin:6px 0 16px;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;counter-increment:s}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:9px;background:var(--hit);color:#fff;font-weight:900;display:grid;place-items:center}
+#howto .big{width:100%}
+</style>
+<div class="dlg" id="howto" role="dialog" aria-modal="true" aria-labelledby="hwT">
+  <div class="card">
+    <button class="x" data-close aria-label="Close">×</button>
+    <h3 id="hwT"></h3>
+    <ol class="steps" id="hwSteps"></ol>
+    <button class="big" data-close>Let's play</button>
+  </div>
+</div>
+<div class="dlg" id="shareDlg" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="card">
+    <button class="x" data-close aria-label="Close">×</button>
+    <h3 id="shT">Share your result</h3>
+    <p>Copying isn't allowed here. Press and hold the text, choose <b>Select all</b>, then <b>Copy</b>.</p>
+    <textarea id="shTxt" readonly rows="7" style="width:100%;font:16px/1.5 Rubik,system-ui,sans-serif;border-radius:12px;border:2px solid var(--key);padding:10px;background:var(--tile);color:var(--ink);resize:none"></textarea>
+  </div>
+</div>
+<div class="dlg" id="levels" role="dialog" aria-modal="true" aria-labelledby="lT">
+  <div class="card">
+    <button class="x" data-close aria-label="Close">×</button>
+    <h3 id="lT">Levels and rewards</h3>
+    <p id="lvNow"></p>
+    <div id="lvList"></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let R=Math.random;
+const seeded=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const _now=new Date(),DAY=Math.floor(Date.UTC(_now.getFullYear(),_now.getMonth(),_now.getDate())/864e5);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+function toast(m,ms=1700){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),ms)}
+
+/* ---------- sound ---------- */
+let snd=get('wp-snd');if(snd===null)snd=true;
+let ac,master,silent;
+function silentWav(){
+  const n=4000,buf=new ArrayBuffer(44+n),v=new DataView(buf),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128);
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+function unlock(){
+  try{
+    if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const comp=ac.createDynamicsCompressor();master=ac.createGain();master.gain.value=.9;master.connect(comp).connect(ac.destination)}
+    if(ac.state!=='running')ac.resume();
+    const src=ac.createBufferSource();src.buffer=ac.createBuffer(1,1,22050);src.connect(ac.destination);src.start(0);
+    if(!silent){silent=new Audio(silentWav());silent.loop=true;silent.setAttribute('playsinline','');silent.volume=.01}
+    const pr=silent.play();if(pr)pr.catch(()=>{});
+  }catch(e){}
+}
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(snd)unlock()},{capture:true,passive:true}));
+function beep(f,d=.1,type='triangle',v=.35,when=0){
+  if(!snd||!ac)return;
+  try{const t=ac.currentTime+.01+when,o=ac.createOscillator(),g=ac.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g).connect(master);o.start(t);o.stop(t+d+.05)}catch(e){}
+}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const SND={tap:()=>beep(600,.06,'triangle',.25),back:()=>beep(340,.06,'triangle',.22),
+  good:()=>{beep(880,.16,'triangle',.4);beep(1320,.14,'sine',.18,.06)},miss:()=>beep(200,.16,'sine',.3),
+  bad:()=>{beep(150,.22,'square',.18);buzz(80)},hint:()=>{beep(990,.1,'triangle',.35);beep(1480,.16,'triangle',.35,.09)},
+  win:()=>{[523,659,784,1047,1319].forEach((f,i)=>beep(f,.3,'triangle',.4,i*.11));buzz([40,40,40])},
+  up:()=>{[784,988,1175,1568].forEach((f,i)=>beep(f,.22,'square',.15,.7+i*.1))}};
+function sndUI(){$('sndBtn').setAttribute('aria-pressed',snd);$('sndBtn').setAttribute('aria-label',snd?'Sound on':'Sound off');$('sndWave').style.display=snd?'':'none';$('sndOff').style.display=snd?'none':''}
+$('sndBtn').onclick=()=>{snd=!snd;put('wp-snd',snd);sndUI();
+  if(snd){unlock();setTimeout(()=>{if(!ac||ac.state!=='running')toast('Sound is blocked here. Tap again or open in your browser',2600);else{[523,784,1047].forEach((f,i)=>beep(f,.22,'triangle',.4,i*.1));toast('Sound on 🔊 (on iPhone, flip the silent switch off)',2600)}},120)}
+  else{try{silent&&silent.pause()}catch(e){}toast('Sound off')}};
+
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=$('fx'),x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight;
+  const cols=['#0f8b6d','#f2b705','#fff','#1d1d1f','#7fd1ff'];
+  const P=Array.from({length:140},()=>({x:W/2+(Math.random()-.5)*80,y:H*.38,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,r:Math.random()*6+4,a:Math.random()*6,va:(Math.random()-.5)*.4,c:cols[Math.random()*cols.length|0]}));
+  const t0=performance.now();
+  (function f(t){x.clearRect(0,0,W,H);
+    P.forEach(p=>{p.vy+=.45;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);x.restore()});
+    if(t-t0<2600)requestAnimationFrame(f);else x.clearRect(0,0,W,H)})(t0);
+}
+
+/* ---------- levels & themes ---------- */
+let xp=get('wp-xp')||0;
+const LV=['Rookie','Speller','Wordsmith','Puzzler','Lexicon','Word wizard','Riddler','Scholar','Mastermind','Grandmaster','Word sage','Legend'];
+const TH=[
+ ['Classic red','#e8452c','#c9341d','#0f8b6d','#f2b705',0],['Ocean','#1f7fb8','#17649a','#12a37a','#ffc83d',0],
+ ['Midnight','#262b52','#1a1e3d','#1fb57f','#f5b82e',0],['Grape','#7044c0','#5a33a3','#1aa874','#ffcc33',0],
+ ['Clear view','#3a3a3c','#28282a','#f5793a','#85c0f9',0],
+ ['Sunset','#f07a2a','#cf5d17','#1b8a5a','#ffe14d',2],['Forest','#2f7d4a','#236239','#0f9ad6','#f6c343',3],
+ ['Copper','#b8602f','#964c22','#136f63','#f4c95d',4],['Bubblegum','#f0559a','#d23c80','#17936b','#ffd23f',5],
+ ['Golden','#c99417','#a6790c','#0f7f63','#fff3a3',6],['Lavender','#8a6cc9','#7155b0','#1d8a6b','#ffd166',7],
+ ['Mint','#1aa99b','#128a7e','#0f5fa8','#ffd84a',8],['Glacier','#5aa9d6','#3f8dbb','#12866a','#ffc94a',9],
+ ['Cocoa','#6b4434','#553427','#2a9d6f','#f2c14e',10],['Coral reef','#ff6f61','#e2564a','#0b7a75','#ffe066',11],
+ ['Royal','#8c1d40','#6d1531','#c8a24a','#5fb3e6',12]];
+const thFor=lv=>TH.find(t=>t[5]===lv);
+const lvAt=n=>50*n*(n+1);
+const lvOf=x=>{let n=0;while(x>=lvAt(n+1))n++;return n};
+let theme=get('wp-theme2')||0;if(!TH[theme])theme=0;
+function applyTheme(i){const t=TH[i]||TH[0],r=document.documentElement.style;
+  r.setProperty('--tb',t[1]);r.setProperty('--tc',t[2]);r.setProperty('--hit',t[3]);r.setProperty('--near',t[4]);
+  const l=parseInt(t[4].slice(1,3),16)*.3+parseInt(t[4].slice(3,5),16)*.59+parseInt(t[4].slice(5,7),16)*.11;
+  r.setProperty('--nearInk',l>150?'#1d1d1f':'#fff');const m=document.getElementById('themeColor');if(m)m.content=t[1]}
+function lvUI(){const n=lvOf(xp),lo=lvAt(n),hi=lvAt(n+1);
+  $('lvName').textContent=`Lv ${n+1} · ${LV[Math.min(n,LV.length-1)]}`;
+  $('lvBar').style.width=((xp-lo)/(hi-lo)*100)+'%';$('lvPts').textContent=`${xp-lo}/${hi-lo} pts`}
+function award(pts){const before=lvOf(xp);xp+=pts;put('wp-xp',xp);setTimeout(lvUI,700);const n=lvOf(xp),up=n>before;if(up)SND.up();
+  const t=thFor(n+1);return up?`<br>Level up! You're now <strong>${LV[Math.min(n,LV.length-1)]}</strong>${t?` and unlocked the ${t[0]} theme. Tap your level badge to use it.`:''}${UNL[n]?`<br>New challenge: ${UNL[n]}.`:''}`:''}
+function thRow(i,label,sub,got){const t=TH[i];
+  return `<div class="lv${got?'':' locked'}"><div class="sw" style="background:${t[1]}"><i style="background:${t[3]}"></i><i style="background:${t[4]}"></i><i style="background:#fff"></i><i style="background:${t[2]}"></i></div>
+  <div><b>${label}</b><small>${sub}</small></div>
+  <button class="use" data-th="${i}" ${got?'':'disabled'} aria-pressed="${theme===i}" aria-label="${got?'Use '+t[0]+' theme':t[0]+' theme locked'}">${theme===i?'In use':got?'Use':'🔒'}</button></div>`}
+function openLevels(){const n=lvOf(xp);
+  $('lvNow').textContent=`You're level ${n+1} with ${xp} points. Pick any free theme, and unlock a new one at every level.`;
+  const free=TH.map((t,i)=>[t,i]).filter(([t])=>!t[5]);
+  $('lvList').innerHTML='<h4 class="lvh">Free themes</h4>'+free.map(([t,i])=>thRow(i,t[0],'Free from the start',true)).join('')+
+    '<h4 class="lvh">Level rewards</h4>'+LV.map((name,k)=>{const t=thFor(k+1),i=t?TH.indexOf(t):-1;
+      if(i<0)return `<div class="lv"><div class="sw" style="background:var(--key)"></div><div><b>Lv ${k+1} · ${name}</b><small>Starting level</small></div><span></span></div>`;
+      return thRow(i,`Lv ${k+1} · ${name}`,`${t[0]} theme · ${lvAt(k)} pts${UNL[k]?` · ${UNL[k]}`:''}`,n>=k)}).join('');
+  $('levels').classList.add('open')}
+$('lvName').onclick=openLevels;
+$('lvList').addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b||b.disabled)return;theme=+b.dataset.th;put('wp-theme2',theme);applyTheme(theme);SND.tap();openLevels()});
+document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.classList.remove('open')}));
+
+/* ---------- how to play ---------- */
+const HELP={
+ search:['How to play Word search',['Find the 8 words listed under the grid. They all fit the theme at the top.','Drag your finger across a word, or tap its first letter and then its last letter.','Words run across, down or diagonally. As you level up, words run backwards (level 3) and grids grow to 12×12 (level 6).','Finish fast for more points. Stuck? 💡 makes the first letter of a word pulse (costs 15 points).']],
+ scramble:['How to play Word scramble',['Each round has 5 jumbled words from one theme. The words get longer as you level up.','Tap the letters in the right order to spell the word. Tap a filled box to take letters back.','Shuffle mixes the letters up again. Skip moves on and shows you the word.','Each word is worth 20 points, and a perfect round earns a 20-point bonus. 💡 locks one correct letter in place (−5 points).']],
+ make:['How to play Make words',['Tap letters to build a word of 3 or more letters, then press Enter.','The boxes at the top show the hidden words and their lengths. Find them all to finish the puzzle and earn a 50-point bonus.','Real words that aren’t hidden still count as ⭐ bonus words and earn extra points.','Longer words score more. 💡 reveals a letter of a hidden word. Your progress in each puzzle is saved.']]};
+function showHelp(g){const[t,st]=HELP[g];$('hwT').textContent=t;$('hwSteps').innerHTML=st.map(x=>`<li><span>${x}</span></li>`).join('');$('howto').classList.add('open')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-help]');if(b){SND.tap();showHelp(b.dataset.help)}});
+
+/* ---------- sharing ---------- */
+const DATE=_now.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+const shareBtn=(t,label='📤 Share result')=>`<button class="big alt" data-share="${encodeURIComponent(t)}">${label}</button>`;
+async function share(t){
+  try{await navigator.clipboard.writeText(t);SND.tap();toast('Copied! Paste it in WhatsApp, a text or anywhere.',2400)}
+  catch(e){$('shTxt').value=t;$('shareDlg').classList.add('open');try{$('shTxt').focus();$('shTxt').select()}catch(_){}}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-share]');if(b)share(decodeURIComponent(b.dataset.share))});
+
+/* ---------- daily challenge ---------- */
+const DS=(()=>{const d=get('wp-daily')||{day:-1,done:{},streak:0,last:-1};if(d.day!==DAY){d.day=DAY;d.done={};d.res={}}return d})();
+const dStreak=()=>DS.last>=DAY-1?DS.streak:0;
+function markDaily(g,res){if(DS.done[g])return;DS.done[g]=1;DS.res=DS.res||{};DS.res[g]=res||'';const n=Object.keys(DS.done).length;
+  if(n===3){DS.streak=DS.last===DAY-1?DS.streak+1:1;DS.last=DAY;put('wp-daily',DS);
+    setTimeout(()=>{SND.win();confetti();award(50);toast(`Daily challenge complete! 🔥 ${DS.streak} day streak · +50 points`,3200)},1700)}
+  else{put('wp-daily',DS);setTimeout(()=>toast(`Daily challenge: ${n} of 3 done`,2000),1700)}}
+function dailyUI(){const n=Object.keys(DS.done).length,st=dStreak();
+  $('daily').innerHTML=`<div class="dh"><div><b>Daily challenge</b><small>${_now.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</small></div><span class="streak" aria-label="${st} day streak">🔥 ${st}</span></div>`+
+  [['search','Word search'],['scramble','Word scramble'],['make','Make words · find 10']].map(([g,l])=>`<button class="drow${DS.done[g]?' ok':''}" data-daily="${g}"><span class="chk" aria-hidden="true">${DS.done[g]?'✓':''}</span>${l}<span class="dgo">${DS.done[g]?'Done':'Play ›'}</span></button>`).join('')+
+  `<div class="dfoot">${n===3?'All done! Come back tomorrow to keep your streak.':`Finish all 3 for +50 points and to grow your streak.`}</div>`+
+  (n===3?shareBtn(`🔥 Spellbound daily challenge · ${DATE}\n✅ Word search ${DS.res.search||''}\n✅ Word scramble ${DS.res.scramble||''}\n✅ Make words ${DS.res.make||''}\n🔥 ${st} day streak. Can you beat me?`,'📤 Share my day'):'')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-daily]');if(b){SND.tap();go(b.dataset.daily,true)}});
+
+/* ---------- navigation ---------- */
+const ST=get('wp-stats')||{search:{played:0,best:0},scramble:{rounds:0,words:0},make:{solved:0,words:0}};
+const saveST=()=>put('wp-stats',ST);
+let screen='home';
+function homeStats(){
+  $('stSearch').textContent=ST.search.played?`${ST.search.played} solved · best ${fmt(ST.search.best)}`:'New';
+  $('stScr').textContent=ST.scramble.words?`${ST.scramble.words} words unscrambled`:'New';
+  $('stMake').textContent=ST.make.words?`${ST.make.words} words · ${ST.make.bonus||0} bonus · ${ST.make.solved} puzzles done`:'New';
+}
+function go(s,daily){
+  daily=daily===true;screen=s;['home','search','scramble','make'].forEach(id=>$(id).hidden=id!==s);
+  if(s==='home'){homeStats();dailyUI()}
+  if(s==='search'){if(daily){if(!(ws&&ws.daily&&!ws.done))newSearch(true);else wsTick()}else if(!ws||ws.done||ws.daily)newSearch(false);else wsTick()}
+  if(s==='scramble'){if(daily){if(!(sc&&sc.daily&&!sc.fin))newScramble(true)}else if(!sc||sc.daily||sc.fin)newScramble(false)}
+  if(s==='make'){if(daily){if(!(mk&&mk.daily))loadMake(0,true)}else if(!mk||mk.daily)loadMake(get('wp-mk-cur')||0,false)}
+  if(s!=='home'&&!get('wp-seen-'+s)){showHelp(s);put('wp-seen-'+s,1)}
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){SND.tap();go(b.dataset.go)}});
+
+const CATS={
+ Animals:'tiger lion zebra hippo giraffe monkey panda rabbit eagle shark camel otter parrot turtle',
+ Food:'mango bread pizza rice pasta honey lemon banana cheese salad cookie pepper butter noodles',
+ Nature:'river ocean forest cloud storm desert valley island flower stone meadow rain hill lake beach',
+ Space:'planet comet orbit moon star galaxy rocket saturn mars cosmos nebula meteor sun',
+ Sports:'soccer tennis rugby golf boxing hockey chess cycling rowing netball karate swimming running',
+ Music:'piano guitar drums violin singer rhythm melody choir flute tempo banjo trumpet harp opera',
+ Weather:'sunny windy cloudy thunder rainbow breeze frost humid drizzle sleet stormy misty',
+ Jobs:'doctor farmer pilot teacher baker nurse chef artist lawyer driver tailor plumber judge',
+ Home:'kitchen window carpet pillow mirror garden table sofa lamp shelf curtain door stairs',
+ Clothes:'jacket shirt skirt scarf gloves boots dress jeans sweater socks blouse hat coat',
+ Fruit:'apple orange grape cherry lemon peach melon papaya guava plum kiwi berry lime',
+ Body:'elbow knee ankle finger shoulder thumb heart brain mouth tongue chest nose wrist',
+ Colours:'purple orange yellow silver violet maroon scarlet indigo green brown black white pink',
+ Transport:'bus train plane bicycle taxi truck ferry boat tram scooter subway rocket canoe van',
+ School:'pencil eraser ruler teacher lesson desk chalk exam books library homework class pupil',
+ 'Sea life':'whale dolphin octopus crab squid coral seal starfish shrimp lobster shark turtle oyster',
+ Birds:'robin crow owl parrot eagle falcon pigeon swan heron sparrow ostrich peacock duck hawk',
+ Shapes:'circle square triangle oval cube cone sphere star heart pyramid diamond oblong',
+ Feelings:'happy proud calm brave angry excited nervous jolly cheerful curious sad glad tired',
+ Countries:'zambia kenya ghana egypt brazil china france spain japan india canada mexico peru chile'};
+const catNames=Object.keys(CATS);
+
+/* ---------- word search ---------- */
+let ws=null,wsTimer=null,wsLast='',anchor=null,sel=null,N=10;
+const DIFF=n=>({ws:n<2?{N:10,k:8,back:false}:n<5?{N:10,k:8,back:true}:n<8?{N:12,k:10,back:true}:{N:12,k:12,back:true},
+  sc:n<2?{band:'short',k:5}:n<5?{band:'any',k:5}:n<8?{band:'long',k:5}:{band:'long',k:6}});
+const UNL={2:'Backwards words and longer scrambles',5:'12×12 grids with 10 words, long scrambles',8:'12-word grids and 6-word scramble rounds'};
+function newSearch(daily){
+  daily=daily===true;R=daily?seeded(DAY*7+1):Math.random;
+  const names=daily?catNames:catNames.filter(c=>c!==wsLast),cat=names[R()*names.length|0];if(!daily)wsLast=cat;
+  const D=daily?{N:10,k:8,back:false}:DIFF(lvOf(xp)).ws;N=D.N;
+  const dirs=[[0,1],[1,0],[1,1],[-1,1]].concat(D.back?[[0,-1],[-1,0],[-1,-1],[1,-1]]:[]);
+  const pool=shuffle(CATS[cat].split(' ')),g=Array(N*N).fill(''),words=[];
+  for(const w of pool){if(words.length>=D.k)break;
+    for(let t=0;t<300;t++){const[dr,dc]=dirs[R()*dirs.length|0],r=R()*N|0,c=R()*N|0,er=r+dr*(w.length-1),ec=c+dc*(w.length-1);
+      if(er<0||er>=N||ec<0||ec>=N)continue;
+      const cells=[...w].map((_,k)=>(r+dr*k)*N+c+dc*k);
+      if(cells.every((i,k)=>!g[i]||g[i]===w[k])){cells.forEach((i,k)=>g[i]=w[k]);words.push({w,got:false});break}}}
+  const ab='eeaaiioorrttnnssllcdupmhgbfywkvxzjq';
+  for(let i=0;i<g.length;i++)if(!g[i])g[i]=ab[R()*ab.length|0];
+  R=Math.random;
+  ws={cat,g,words,t0:Date.now(),hints:0,done:false,secs:0,daily};anchor=null;sel=null;
+  $('grid').style.gridTemplateColumns=`repeat(${N},minmax(0,1fr))`;$('grid').classList.toggle('g12',N>10);
+  $('grid').innerHTML=g.map((ch,i)=>`<div class="c" data-i="${i}">${ch}</div>`).join('');
+  $('wsCat').textContent=daily?`Daily · ${cat}`:cat;$('wsDone').hidden=true;
+  wsList();wsHintUI();clearInterval(wsTimer);wsTimer=setInterval(wsTick,1000);wsTick();
+}
+function wsList(){const got=ws.words.filter(w=>w.got).length;
+  $('wl').innerHTML=ws.words.map(w=>`<span class="${w.got?'got':''}">${w.w}</span>`).join('');
+  $('wsCount').textContent=`${got} of ${ws.words.length} found`}
+function wsHintUI(){$('wsHint').textContent=`💡 ${3-ws.hints}`;$('wsHint').disabled=ws.done||ws.hints>=3;$('wsHint').setAttribute('aria-label',`Hint, ${3-ws.hints} left`)}
+function wsTick(){if(!ws)return;if(!ws.done)ws.secs=Math.floor((Date.now()-ws.t0)/1000);$('wsTime').textContent=fmt(ws.secs)}
+const cellEl=i=>$('grid').children[i];
+function cellAt(x,y){const e=document.elementFromPoint(x,y);const c=e&&e.closest&&e.closest('.c');return c&&$('grid').contains(c)?+c.dataset.i:null}
+function line(a,b){const r1=a/N|0,c1=a%N,r2=b/N|0,c2=b%N,dr=r2-r1,dc=c2-c1;
+  if(dr&&dc&&Math.abs(dr)!==Math.abs(dc))return null;const n=Math.max(Math.abs(dr),Math.abs(dc)),sr=Math.sign(dr),sc=Math.sign(dc);
+  return Array.from({length:n+1},(_,k)=>(r1+sr*k)*N+c1+sc*k)}
+function drawSel(cells){[...$('grid').children].forEach(c=>c.classList.remove('s'));(cells||[]).forEach(i=>cellEl(i).classList.add('s'))}
+function wsCheck(a,b){
+  const cells=line(a,b);drawSel(null);if(!cells||cells.length<2)return;
+  const str=cells.map(i=>ws.g[i]).join(''),rev=[...str].reverse().join('');
+  const hit=ws.words.find(w=>!w.got&&(w.w===str||w.w===rev));
+  if(!hit){SND.miss();return}
+  hit.got=true;cells.forEach(i=>{cellEl(i).classList.add('f');cellEl(i).classList.remove('h')});SND.good();buzz(20);wsList();
+  if(ws.words.every(w=>w.got))wsWin();
+}
+function wsWin(){
+  ws.done=true;clearInterval(wsTimer);wsTick();
+  const pts=Math.max(10,90+(N>10?30:0)+(ws.words.length>10?20:0)-5*Math.floor(ws.secs/20)-15*ws.hints);
+  const st=ST.search;st.played++;const best=!st.best||ws.secs<st.best;if(best)st.best=ws.secs;saveST();
+  SND.win();confetti();const lu=award(pts);wsHintUI();
+  $('wsDone').innerHTML=`<b>All found in ${fmt(ws.secs)}!</b><div>+${pts} points${best&&st.played>1?' · New best time!':''}${lu}</div>${ws.daily?'<button class="big" data-go="home">Back to daily challenge</button>':'<button class="big" id="wsNew">New puzzle</button>'}${shareBtn(`🔎 Spellbound word search${ws.daily?' · Daily '+DATE:''}\n${ws.cat}: found all ${ws.words.length} words in ${fmt(ws.secs)} ⏱️${ws.hints?`\n💡 ${ws.hints} hint${ws.hints>1?'s':''}`:'\nNo hints! 💪'}\nCan you beat my time?`)}`;
+  $('wsDone').hidden=false;if(ws.daily)markDaily('search',`in ${fmt(ws.secs)}`);else $('wsNew').onclick=()=>newSearch(false);
+}
+$('wsHint').onclick=()=>{
+  if(!ws||ws.done||ws.hints>=3)return;const left=ws.words.filter(w=>!w.got);if(!left.length)return;
+  const w=left[Math.random()*left.length|0];
+  let start=null;for(let i=0;i<N*N&&start==null;i++)for(const[dr,dc]of[[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]]){
+    const r=i/N|0,c=i%N;if([...w.w].every((ch,k)=>{const rr=r+dr*k,cc=c+dc*k;return rr>=0&&rr<N&&cc>=0&&cc<N&&ws.g[rr*N+cc]===ch})){start=i;break}}
+  if(start==null)return;const el=cellEl(start);ws.hints++;
+  el.classList.remove('h');void el.offsetWidth;el.classList.add('h');SND.hint();toast(`Look for ${w.w.toUpperCase()} starting here`);wsHintUI();
+};
+{const gr=$('grid');
+ gr.addEventListener('pointerdown',e=>{if(!ws||ws.done)return;const i=cellAt(e.clientX,e.clientY);if(i==null)return;e.preventDefault();
+   if(anchor!=null&&anchor!==i){const a=anchor;anchor=null;wsCheck(a,i);sel=null;return}
+   sel={a:i,b:i};drawSel([i]);SND.tap();try{gr.setPointerCapture(e.pointerId)}catch(_){}});
+ gr.addEventListener('pointermove',e=>{if(!sel)return;const i=cellAt(e.clientX,e.clientY);if(i==null||i===sel.b)return;sel.b=i;drawSel(line(sel.a,i)||[sel.a])});
+ gr.addEventListener('pointerup',()=>{if(!sel)return;const{a,b}=sel;sel=null;
+   if(a===b){if(anchor===a){anchor=null;drawSel(null)}else{anchor=a;drawSel([a])}}else{anchor=null;wsCheck(a,b)}});
+ gr.addEventListener('pointercancel',()=>{sel=null;anchor=null;drawSel(null)});
+}
+
+/* ---------- word scramble ---------- */
+let sc=null,scLast='';
+function newScramble(daily){
+  daily=daily===true;R=daily?seeded(DAY*7+2):Math.random;
+  const names=daily?catNames:catNames.filter(c=>c!==scLast),cat=names[R()*names.length|0];if(!daily)scLast=cat;
+  const D=daily?{band:'any',k:5}:DIFF(lvOf(xp)).sc,pool=shuffle(CATS[cat].split(' '));
+  let pick=pool.filter(w=>D.band==='short'?w.length<=6:D.band==='long'?w.length>=6:true);
+  if(pick.length<D.k)pick=pick.concat(pool.filter(w=>!pick.includes(w)).sort((a,b)=>D.band==='long'?b.length-a.length:a.length-b.length));
+  const words=pick.slice(0,D.k);R=Math.random;
+  sc={cat,words,i:0,res:[],pts:0,hints:0,daily,fin:false};$('scDone').hidden=true;scWord();
+}
+function scWord(){
+  const w=sc.words[sc.i];let mix;do{mix=shuffle([...w])}while(mix.join('')===w&&new Set(w).size>1);
+  sc.tiles=mix;sc.used=Array(w.length).fill(false);sc.slots=Array(w.length).fill(null);sc.lock=0;sc.wHints=0;sc.busy=false;
+  $('scCat').textContent=sc.daily?`Daily · ${sc.cat}`:sc.cat;$('scProg').textContent=`Word ${sc.i+1} of ${sc.words.length} · ${w.length} letters`;
+  ['scShuf','scClear','scSkip','scHint'].forEach(id=>$(id).disabled=false);
+  $('scSlots').classList.remove('ok');scRender();
+}
+function scRender(){
+  $('scDots').innerHTML=sc.words.map((_,k)=>`<i class="${k<sc.i?(sc.res[k]?'ok':'sk'):k===sc.i?'now':''}"></i>`).join('');
+  $('scSlots').innerHTML=sc.slots.map((t,k)=>`<div class="slot${t!=null?' full':''}${k<sc.lock?' lock':''}" data-s="${k}">${t!=null?sc.tiles[t]:''}</div>`).join('');
+  $('scTiles').innerHTML=sc.tiles.map((ch,k)=>`<button class="tl" data-t="${k}" ${sc.used[k]?'disabled':''} aria-label="${ch}">${ch}</button>`).join('');
+}
+function scPlace(k){
+  if(sc.busy||sc.used[k])return;const s=sc.slots.indexOf(null);if(s<0)return;
+  sc.slots[s]=k;sc.used[k]=true;SND.tap();scRender();
+  if(!sc.slots.includes(null))scCheck();
+}
+function scCheck(){
+  const w=sc.words[sc.i],guess=sc.slots.map(t=>sc.tiles[t]).join('');
+  if(guess===w){
+    sc.busy=true;const p=Math.max(5,20-5*sc.wHints);sc.pts+=p;sc.res[sc.i]=true;
+    $('scSlots').classList.add('ok');SND.good();buzz(20);toast(`+${p} points`,900);
+    ['scShuf','scClear','scSkip','scHint'].forEach(id=>$(id).disabled=true);
+    setTimeout(scNext,950);
+  }else{
+    SND.bad();const el=$('scSlots');el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');
+    setTimeout(()=>{for(let s=sc.lock;s<sc.slots.length;s++){if(sc.slots[s]!=null)sc.used[sc.slots[s]]=false;sc.slots[s]=null}scRender()},500);
+  }
+}
+function scNext(){
+  sc.i++;if(sc.i<sc.words.length){scWord();return}
+  scRender();ST.scramble.rounds++;ST.scramble.words+=sc.res.filter(Boolean).length;saveST();
+  const got=sc.res.filter(Boolean).length,bonus=got===sc.words.length?20:0,pts=sc.pts+bonus;
+  if(got)SND.win();if(got>=3)confetti();
+  const lu=pts?award(pts):'';
+  $('scSlots').innerHTML='';$('scTiles').innerHTML='';['scShuf','scClear','scSkip','scHint'].forEach(id=>$(id).disabled=true);
+  $('scDone').innerHTML=`<b>${got===sc.words.length?'Perfect round!':`${got} of ${sc.words.length} unscrambled`}</b><div>+${pts} points${bonus?' (includes +20 perfect bonus)':''}${lu}</div><div style="font-size:14px">The words were: ${sc.words.map(w=>w.toUpperCase()).join(', ')}</div>${sc.daily?'<button class="big" data-go="home">Back to daily challenge</button>':'<button class="big" id="scNew">Next round</button>'}${shareBtn(`🔀 Spellbound word scramble${sc.daily?' · Daily '+DATE:''}\n${sc.cat}: ${sc.words.map((_,k)=>sc.res[k]?'🟩':'⬜').join('')} ${got}/${sc.words.length}\n+${pts} points. Can you unscramble them all?`)}`;
+  sc.fin=true;$('scDone').hidden=false;if(sc.daily)markDaily('scramble',`${got}/${sc.words.length}`);else $('scNew').onclick=()=>newScramble(false);$('scProg').textContent='Round complete';
+}
+$('scTiles').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)scPlace(+b.dataset.t)});
+$('scSlots').addEventListener('click',e=>{const s=e.target.closest('[data-s]');if(!s||sc.busy)return;const k=+s.dataset.s;
+  if(k<sc.lock||sc.slots[k]==null)return;
+  for(let j=k;j<sc.slots.length;j++){if(sc.slots[j]!=null)sc.used[sc.slots[j]]=false;sc.slots[j]=null}SND.back();scRender()});
+$('scShuf').onclick=()=>{if(sc.busy)return;
+  const free=sc.tiles.map((_,k)=>k).filter(k=>!sc.used[k]),letters=shuffle(free.map(k=>sc.tiles[k]));free.forEach((k,j)=>sc.tiles[k]=letters[j]);SND.tap();scRender()};
+$('scClear').onclick=()=>{if(sc.busy)return;for(let s=sc.lock;s<sc.slots.length;s++){if(sc.slots[s]!=null)sc.used[sc.slots[s]]=false;sc.slots[s]=null}SND.back();scRender()};
+$('scSkip').onclick=()=>{if(sc.busy)return;sc.busy=true;sc.res[sc.i]=false;SND.miss();toast(`It was ${sc.words[sc.i].toUpperCase()}`,1400);setTimeout(scNext,1200)};
+$('scHint').onclick=()=>{
+  if(sc.busy)return;const w=sc.words[sc.i];if(sc.lock>=w.length-1){toast('Only one letter left!');return}
+  for(let s=0;s<sc.slots.length;s++){if(sc.slots[s]!=null)sc.used[sc.slots[s]]=false;sc.slots[s]=null}
+  sc.lock++;
+  for(let s=0;s<sc.lock;s++){const k=sc.tiles.findIndex((ch,j)=>ch===w[s]&&!sc.used[j]);sc.slots[s]=k;sc.used[k]=true}
+  sc.wHints++;sc.hints++;SND.hint();toast('A letter is locked in place. It costs 5 points.',1600);scRender();
+};
+
+/* ---------- make words ---------- */
+const PZ=[
+ ['planets','planets planet plants plane plant plate petal spent paste steal slant nest salt lane tape pen ant'],
+ ['weather','weather wreath heater water wheat heart earth three there where threw tree wear heat rate hat'],
+ ['friends','friends friend finder fried fries diner rinse siren fired dine ride side send find red fin'],
+ ['shoulder','shoulder should holder louder horse house older loud hold sold rode hero shed hour red old'],
+ ['gardens','gardens garden danger ranges grand range grade sand read dear near drag snag earn age red'],
+ ['kitchen','kitchen thick think ethic thin chin inch itch kite neck nice then ink hen tin net'],
+ ['sporting','sporting sorting storing sprint string sport strong posting rings point print stop ring trip spin top'],
+ ['painters','painters painter pirates stripe repaint parties traps paint train stain spine spare pear tips ant'],
+ ['dolphins','dolphins dolphin solid polish lions hold spin snip ship slip lips hips sold old pin'],
+ ['blankets','blankets blanket tables stable blanks blank bleat table least slant steal stale bake lake ant net'],
+ ['teacher','teacher teach cheat reach heart earth there three tree each care race rate tear heat hat eat'],
+ ['student','student dents stunt tuned dune dust nest tent test send used sun ten den nut set'],
+ ['mountain','mountain amount nation mount union unit main mint into aunt tuna moat ant man tan tin oat mat'],
+ ['picture','picture price crept erupt cure cute true tire rice tip pit rip cut pet ice'],
+ ['children','children child chide liner chin inch lend line hire hide rich nice herd red hid lid den'],
+ ['football','football float tall ball boat bolt loft foal fall blot tab bat lot fat oat all'],
+ ['sunlight','sunlight lights nights light night sight sling stung thin gust hint shut sing sung lung gun sun'],
+ ['treasure','treasure eraser erase steer reset sure true rate tear seat east rust user tree ate sea'],
+ ['hospital','hospital pilot polish split plot spot stop ship spit tail salt last hats oil top sip lap'],
+ ['thunder','thunder hunted under tuned hunt hurt dune nerd tend then turn rude nut red hut den'],
+ ['elephant','elephant plane plant panel help heal leap lent neat path tape peel heap than pet pen hat'],
+ ['birthday','birthday third dirty diary dairy bird hard yard bath dart tidy art day rid bay dry'],
+ ['sandwich','sandwich hands chains wind wash wish dish chain sand swan hand said can win ash'],
+ ['airplane','airplane plain plane panel alien pearl lean pale rain real pane pair earn pan ear ape nap pin'],
+ ['computer','computer compute route court comet cute rope pour tour crop cure mute more core cup top rum'],
+ ['pancakes','pancakes pancake snake speak packs sneak peak cake cape pace nap can sea ape pan ask spa'],
+ ['necklace','necklace clean lance lace lake neck knee cake leak lean ace ale can eel'],
+ ['dinosaur','dinosaur sound round radio ruins sour road drain rain sand said soda iron and our'],
+ ['calendar','calendar candle clean lance crane dance lend card land lead near real deal earn can ran and'],
+ ['umbrella','umbrella rumble label mural blame bear ball beam blue rule real male mule rum arm ear'],
+ ['princess','princess prince crisp spine press rinse since price spice ripe pens snipe ice pin']
+];
+const BONUS={planets:'ale ales alp alps alt alts ane ante antes ants ape apes apse apt asp aspen ate east eat eats eta etas lanes lap laps lapse last lat late lean leans leap leaps leapt least lens lent lest let lets nae nap nape napes naps neap neaps neat net nets pal pale pales palest pals pan pane panel panels panes pans pant pants pas past pastel pat pate paten pates pats pea peal peals peas peat pelt pelts penal pens pest pet petals pets plan planes plans plat plates plats plea pleas pleat pleats sal sale sane sap sat sate sea seal seat sent sepal set seta slap slate slept snap spa spae span spat spate splat stale staple step tale tales tan tans tap tapes taps tea teal teals teas tels ten tens',weather:'aether are arete art ate awe ear eat eater era ere eta ether ewe ewer hare hart hate hater haw hear her here hereat hew hewer rah rat rath rathe raw reheat rete rhea tar tare taw tea tear tee thar thaw the thee thew twee war ware wart wat wee weer were wert wet wether what whee whereat whet wrath wreathe',friends:'def den dens die dies din diners dines dins dire dis dries end ends fed feds fen fend fends fens fer fern ferns fid fie fiend fiends finders finds fine fined finer fines fins fir fire fires firn firs ides ifs infer infers ins ire nerd nerds redfin reds refs rein rend rends resin rid rides rids rife rind rinds rinsed rise risen serf serif serin sin sine sir sire sired snide snider',shoulder:'dholes doe doer doers does dole doles dols dose dosh dour douse douser druse due duel duels dues duh dulse duo duos duro euro euros held her herd herds hers hes hods hoed hoer hoers holders holds hole holed holes hols hor horde hordes horsed hose hosed hours housed housel hue hued hues hurdle hurdles hurds hurl hurled hurls led leu lode lodes lord lords lore lose loser lour loured lours louse loused ludo lues lur lure lured lures lush lusher ode odes ohs ole oles ore ores our ours redo reds resold rho rhos rod rods roe roes role roles rose roue roues rouse roused rude rue rued rues rule ruled rules ruse rush rushed she sher shod shoe shore shored shred shroud shul sled sloe slue slued slur sod sol solder sole soled sore sou soul souled sour soured sud sue sued suer sure use used user usher',gardens:'ads aged ages and ane anger angers are ares arsed dag dags dang dangers dangs dare dares darg darn darns dean dears deg degas den denar dens drags dreg dregs ear earns ears egad egads end ends era eras erg ergs gad gads gan gander ganders gar gars gas gean geans gear gears gen gens ger grad grades grads gran grands grans nae nag nags nares nears neg nerd nerds rad rads rag rage raged rages rags ran rand rang ranged redan reds reg rend rends sad sag sage sager sander sane saner sang sard sarge sea sear sedan send snare snared',kitchen:'cent chine chit cine cite echt etch ethnic heck hent hick hie hike hint hit ice ken kent ketch kin kine kit kith knit niche nick nit tech ten tench the thicken thine tic tick tie tine',sporting:'gin gins gipon giro giros girt girts gist git gits gorp gorps got grin grins grip grips grison grist grit grits groin groins grot grots ingot ingots ins into intro intros ion ions iron irons its nip nips nit nitro nits nog nogs nor not oping ops opt opting opts org ornis ort orts pig pigs pin ping pings pins pint pinto pintos pints pion pions pirog pis piso piston pit piton pitons pits poi points pong pongs pons poring port porting ports pos posing posit post pot pots prig prigs prints prion prions prison pro prong prongs pros prosit psi rig rigs riot riots rip rips rit roping ropings rosin rot rots sig sign signor sin sing sip sir sit snip snog snort snot son song sop sori sort sot spigot spit sporing spot sprig spring sprit sprog sting stingo stir stor strip strop tigon tigons tin ting tings tins tip tips tog togs ton tong tongs tons topi toping tops tor tori torn tors trig trigon trigons trio trios tripos trips tron trons',painters:'air airs airt airts ane anis anise ante antes anti antis antre ants antsier ape apes apse apt apter are ares arise arisen arpent arpents arsine art arts asp aspen asper aspire aster astern astir ate atrip ear earn earns ears east eat eats entrap entraps era eras erst esprit estrin eta etas inapt inept inert ins insert inset instar instep inter inters irate ire its nae nap nape napes naps nares nastier neap neaps near nears neat nest net nets nip nipa nipas nips nit niter nits pain pains paints pair pairs pan pane panes pans pant pantie panties pantries pants par pare parent parents pares paries pars parse part parts pas past paste pastern pastie pastier pat pate paten pates patin patine pats pea pears peart peas peat pen penis pens per peri peris pert pertain pertains pest pet pets piaster pie pier piers pies piet pieta pietas pin pine pines pineta pins pint pinta pints pirate pis piste pit pita pitas pits praise prase prat prate prates prats presa pret pries priest print prints psi psia ptisan rain rains raise ran rant rants rap rapine raps rapt rasp rat rate rates rats reap reaps rein rent rents rep repaints repast reps resin resit rest retain retains retina retinas rets retsina ria riant rinse rip ripe ripen ripens ripest rips rise risen rit rite rites sain saint sane saner sap sapient sari sarnie sat sate sati satin satire sea sear seat seitan sent sepia serai serin set seta sin sine sinter sip sir sire siren sit sitar site snap snare snip snipe sniper spa spae span spar spat spate spear spent spier spin spinet spirant spire spirea spit spite sprain sprat sprint sprit sprite stainer stair star stare stearin stein step ster stern stipe stir strain strap strep stria striae strip tan tans tap tape taper tapers tapes tapir tapirs tapis taps tar tare tares tarn tarns tarp tarps tars tarsi taser tea tear tears teas ten tenia tenias tens tern terns tie tier tiers ties tin tine tinea tineas tines tins tip tire tires tisane trains traipse trans trap trapes trepan trepans tres tries trine trines trip tripe trips',dolphins:'din dins dip dips dipso dis dish dols don dons dosh hid hind hinds hins hip his hods holds hols hons hop hops idol idols ins ion ions lid lido lidos lids lin lino lion lip lis lisp loin loins lop lops nil nip nips nod nodi nods noil nosh ohs oil oils oldish olid ops phi phil philos phis pho phon phons pins pion pions pis pish piso plod plods pod pods poi pol polis pols pond ponds pons pos posh psi psid shin shod shop sild silo sin sinh sip siphon slid slop sod soil sol son sop soph spoil',blankets:'abet abets able ablest abs absent alb albs ale ales alk alt alts ane ankle ankles anklet anklets ante antes ants ask ate bakes bal bale bales balk balks ban bane banes bank banket banks bans bant base bask basket bast baste bat bate bates bats beak beaks bean beans beast beat beats bel bels belt belts ben bens bent bents best bet beta betas bets blankest blase blast blat blate blats bleak bleats east eat eats elk elks eta etas kab kale kat kea keas kelt ken kens kent knelt lab labs lakes lane lanes lank lankest last lat late latke latkes leak leaks lean leans lek leks lens lent lest let lets nab nabs nae neat neb nebs nest nets sable sake sal sale salt sane sank sat sate sea seal seat sent set seta ska skat skate skean slab slake slate snake sneak stab stake stalk stank steak tab tabes tabs take taken takes tale tales talk talks tan tank tanks tans task tea teak teaks teal teals teas tels ten tens',teacher:'ace ache acre act aether arc arch are arete art ate car caret cart carte cat cate cater cerate cere cert cha char chare chart chat cheater cheer chert crate create ear eater echt era ere erect eta etch etcher ether hare hart hate hater hear heater hectare her here hereat rah rat rath rathe react rec rect reheat retch rete reteach rhea tach tache tar tare tea tech tee terce thar the thee trace',student:'dens dent due dues duet duets dun dunes duns dunt end ends net nets nudest nus nuts nutted sent sett stent stud stun stunted sud sue sued suet tend tends tens tents tune tunes tut tuts unset use',mountain:'aim ami amino amnio amnion amu anim anion ann anoint anon anti atom auto inn ion iota manitou matin maun min moa moan moi mon mot mun muntin muon mut naut nit nom noma non not notum noun numina nun nut omit oui out outman tam tau tinamou tom ton tum uni unto',picture:'cert cire cite crit cru cruet cue cup cuprite cur curet curie curt cuter cutie ecru ecu epic eruct etui ire per peri pert pic pice pie pier piet precut pret puce pure put rec rect recti recut rep ripe rit rite rue rut tic tie tier trice trip tripe truce uretic uric uteri',children:'cedi ceil chider childe chine cider cinder cine cire cline cred cried crine deil deli dice dicer die din dine diner dire drench end enrich heir held hen her herdic hern hider hie hied hind hinder hired ice iced idle idler inced inched ire lech led lei lice lichen lie lied lien lin lined lire nerd nicer niche nil rec rehi rein relic rend rice riced rid ride riel rile riled rind',football:'afoot aft alb allot aloft aloof alt alto atoll bal ballot blat bloat boa bola boll bolo boo boot bot fab flab flat fob fol foll foo fool foot lab lat loaf lob lobo loo loot lota oaf oft olla oof taboo tola toll too tool',sunlight:'gilt gilts gin gins gist git gits glint glints glut gluts gnu gnus guilt guns gush gut guts hilt hilts hing hings hins hints his hist hit hits hug hugs hun hung hunt hunts hustling hut huts ins insult its lin ling lings lint lints lis list lit lith lug lugs lungi lungis lungs lush lust lusting luting lutings nigh nil nit nits nus nut nuts shin shul shun shunt sig sigh sign silt sin sinh sit situ slight slit slug sluing slung snug sting stun suing suint suit sunlit thing things thins this thug thugs thus til tin ting tings tins tug tugs tush ugh uni unit unlit until using',treasure:'are ares arete aretes arr arrest art arts aster austere austerer ear ears ease eat eater eaters eats eau era eras erasure ere err errs erst ester eta etas rare rares rarest raster rat rater raters rates rats rear rears reest reseat reseau rest rester rete rets retuse reuse rue rues ruse rut ruts sat sate saute sear see seer sere serer serrate set seta setae star stare starer ster stere sue suer suet sura surer surra sutra tar tare tares tars taser tau taus tea tearer tears teas tease teaser tee tees terr terra terse terser trees tres truer trues urea urease ureter ureters use',hospital:'ail ails alp alps also alt alto altos alts aphis apish apostil apt ash asp atop hail hails halo halos halt halts hap has hasp hast hat hila hilt hilts hip hips his hist hit hits hoist holist hols holt hop hops host hosta hot hots iota iotas its laps lash lat lath lathi lathis laths lati latish lip lips lis lisp list lit litas lith litho loath lop lops lost lot lota lotas loti lots oast oat oath oaths oats ohs oils opah opahs opal opals ops opt opts pah pail pails pal palish pals pas pash past pastil pat path pathol pathos paths patio patios patois pats phat phi phial phials phil philos phis pho phot phots pilots pis pish piso pistol pit pita pitas pith pithos piths pits plait plaits plash plat plats plots poi poisha pol polis polit pols pos posh posit post postal pot potash pots psi psia sail saith sal sap sat sati shalt shoal shoat shop shot silo silt sit slap slip slit slop slot sloth soap soil sol sola sop soph sot spa spahi spat spital splat spoil staph stoa tails tali tap tapis taps thiol this tho til tip tips toil toils tola topi tops topsail tosh',thunder:'dent due duet duh dun dunt end hen hent her herd hern hue hued hun hunter net nuder rend rent rue rued run rune runt rut ruth ten tern the thru thud trend true trued tune tuner turd turned urn',elephant:'ale alee aleph alp alt ane anele ant ante ape apt ate eat eaten eel elate enate eta ethane hale halt hap hapten hate heat heel heeltap hen hent hep heptane lane lap lat late lateen lath lathe lean leapt lee leet let lethe nae nah nap nape neap neath nee net pah pal pale pan pane pant pat pate paten pea peahen peal peat peen pelt penal petal phat plan planet plat plate plea pleat tale tan tanh tap tea teal tee teen ten thane the thee then',birthday:'abri aby adit aid air airt airy arb arid arty bad bah baht bait bar bard barit bat bid birth bit bra brad braid brat bray brit dab dah dat dib dirt dit drab drat dray habit had hair hairy hardy hart hat hay hid hit hiya hybrid hydra hydria rabid rad rah raid rat rath ray ria rib rit rya tab tad tar tardy thar thy trad tray triad try yah yid',sandwich:'acid acids ads aid aids and anis asci asdic awn awns cad cadi cads cain cans cash caw caws cha chad chads chaw chaws chin china chins chis cis dah dahs dais danish dash daw dawn dawns daws din dins dis disc diwan diwans had has haw haws hid hind hinds hins his hwan inch ins nah sac sad sain sandhi saw scad scan schwa shad shaw shin sic sin sinh swain wad wadi wadis wads wain wains wan wand wands was washin whin whins winch winds wins',airplane:'aerial ail air ala alae alar ale alp alpine ana ane anear anil anile aniler apian apnea are area areal arena aria ariel aril earl earlap era ilea ire lain lair lanai lane lap lapin lar lari larine leap learn lei liana liar lie lien lin line linear liner lip lira lire nae nail nailer naira nape narial neap near neral nil nip nipa paean pail pain pal paler par para pare pea peal pear pen penal per peri peril pie pier pile pine pineal pirana plainer plan planar planer plea plier praline prana rail rale ran rap rapine reap rein renal rep ria rial riel rile rip ripe ripen',computer:'cero cert com come comer comp cop cope coper copter cor corm corp cot cote coup coupe crept croup cru cruet crump crumpet cue cum cur curet curt cut cuter ecru ecu emo emptor emu eruct erupt euro met metro mop mope moper mort mot mote moue mucor mucro mure mut muter oct omer ope opt orc ore ort our out outer outre per perm pert pet poem poet pom pome pore port pot pout pouter precut prem pret pro proc proem prom puce pure put rec recoup rect recto rectum recut rem rep roc roe rom romp rot rote roue roup rout rue rump rut temp tempo term toe tom tome tope toper tor tore tromp trompe trope troupe truce true trump tum tumor ump',pancakes:'ace aces acne aka ana anas ane apace apeak apes apnea apneas apse asap askance asp aspen cakes canape canapes cane canes cans cap capes caps casa case cask kana kea keas ken kens kep knap knaps nae nape napes naps neap neaps neck necks paces pack paean paeans pane panes pans pas pea peaks peas pecan pecans peck pecks pecs pekan pekans pen pens sac sack sake sane sank sap scan scape ska skean skep snack snap sneck space spae spake span spank spec speck',necklace:'acc accel acne akee akene alee alk alkene ane anele ankle cackle calk cancel cane ceca cecal cenacle clack clan clank cleek eek eke elk enlace kale kea keel keen ken kneel lac lack lane lank lee leek lek nae nee',dinosaur:'adios ado adonis adorn adorns ads aid aids air airs anis arid aroid aroids around arson aud audio audios dais danio darn darns din dinar dinars dins dis don dona donas dons dora dour douras drains dun duns duo duos durian durians duro inroad ins ion ions irons nadir nadirs nod nodi nods nodus nor noria norias nous nus oar oars onus ora ordain ordains ornis oui ours rad radios radius radon rads raid raids rains ran rand ria rid rids rind rinds roads roan roans rod rods rosin rounds ruin run runs sad sadiron sain sard sari sin sir soar sod son sonar sora sori sou sud sun sura undo uni unsaid urn urns',calendar:'ace aced acne acned acre acred adrenal ala alae alar alder ale ana ane anear anlace arc arcade arcane arced are area areal areca arena cad cade cadre caldera canal canard candela candler cane caned caner car care cared carl carnal cedar clad clade clan clear craal cradle craned cred dace dale dancer dare darn darnel dean dear decal decanal den denar dracena ear earl eland end era lac lace laced lacer lad lade laden lanced lancer lander lane lar lard lean learn led nacre nacred nae narc neral nerd race raced rad rale rance rand read rec red redan renal rend',umbrella:'able abler alb album ale all allure alum amber amble ambler amu arb are arum bal bale baler balm bar bare barm beau bel bell bema berm blamer blare blear bluer blur bra brae bream brumal brume bul bull bulla bum bur burl earl eau ell elm emu era lab labrum lam lamb lame lamer lar larum laurel leal lemur leu lube lubra lumbar lumber lur lure mall mar marble mare marl maul mauler meal mel mull mulla muller mure rale rall ram ramble realm ream rem rub rube rubel rubella ruble rue rumal rumba ulema umbel umber umbra umbral urea',princess:'cess cine cire cis cress cries crine cripes crises crisps epic epics ices ins ire ness nice nicer nip nips pecs pen penis per peri peris pic pice pics pie pier piers pies pincer pincers pine pines pins pis precis prices pries princes psi psis rec rein rep reps resin rice rices rinses rip ripen ripens rips rise risen rises scrip scrips secs sens serin serins sic sics sin sine sines sins sip sips sir sire siren sirens sires sirs snip sniper snipers snipes snips spec specs spicer spices spier spies spin spines spins spire spires'};
+let mk=null;
+function loadMake(i,daily){
+  daily=daily===true;if(daily)i=(DAY*7)%PZ.length;
+  i=((i%PZ.length)+PZ.length)%PZ.length;if(!daily)put('wp-mk-cur',i);
+  const key=daily?'wp-dmk-'+DAY:'wp-mk-'+i;
+  const[base,list]=PZ[i],words=list.split(' ').filter(Boolean).sort((a,b)=>a.length-b.length||a.localeCompare(b));
+  const saved=get(key)||{found:[],hints:{}};
+  mk={i,base,words,found:new Set(saved.found),hints:saved.hints||{},letters:shuffle([...base]),cur:[],last:null,bset:new Set((BONUS[base]||'').split(' ')),bfound:saved.bonus||[],bopen:false,daily,key};mk.goal=daily?Math.min(10,words.length):words.length;
+  $('mkTitle').textContent=daily?'Daily puzzle':`Puzzle ${i+1}`;$('mkNext').hidden=daily;mkRender();
+}
+function mkSave(){put(mk.key,{found:[...mk.found],hints:mk.hints,bonus:mk.bfound})}
+function mkRender(){
+  const done=mk.found.size===mk.words.length;
+  $('mkCount').textContent=mk.daily?`${mk.found.size} of ${mk.words.length} words · goal ${mk.goal}${mk.found.size>=mk.goal?' ✓':''}`:`${mk.found.size} of ${mk.words.length} words`;
+  $('mkFound').innerHTML=mk.words.map(w=>{const got=mk.found.has(w),h=mk.hints[w]||0;
+    return `<div class="fw${got?' got':''}${w===mk.last?' new':''}" aria-label="${got?w:w.length+' letters'}">${[...w].map((ch,k)=>`<i class="${!got&&k<h?'hl':''}">${got||k<h?ch:''}</i>`).join('')}</div>`}).join('');
+  const nb=mk.bfound.length;$('mkBon').textContent=nb?`⭐ ${nb} bonus word${nb>1?'s':''} ${mk.bopen?'▴':'▾'}`:'⭐ Bonus words: none yet';
+  $('mkBon').setAttribute('aria-expanded',mk.bopen);$('mkBonL').hidden=!mk.bopen||!nb;
+  $('mkBonL').innerHTML=mk.bfound.map(w=>`<span>${w}</span>`).join('');
+  $('mkCur').textContent=mk.cur.map(k=>mk.letters[k]).join('');
+  $('mkTiles').innerHTML=mk.letters.map((ch,k)=>`<button class="tl" data-m="${k}" ${mk.cur.includes(k)||done?'disabled':''} aria-label="${ch}">${ch}</button>`).join('');
+  ['mkBack','mkShuf','mkEnter','mkHint'].forEach(id=>$(id).disabled=done);
+  $('mkDone').hidden=!done;
+  if(done)$('mkDone').innerHTML=`<b>Puzzle complete!</b><div>You found all ${mk.words.length} words${nb?` and ${nb} bonus word${nb>1?'s':''}`:''}.</div>`+shareBtn(`✏️ Spellbound make words · ${mk.daily?'Daily '+DATE:'Puzzle '+(mk.i+1)}\nFound all ${mk.words.length} hidden words from ${mk.base.length} letters${nb?`\n⭐ ${nb} bonus word${nb>1?'s':''}`:''}\nCan you find them all?`);
+}
+function mkEnter(){
+  const w=mk.cur.map(k=>mk.letters[k]).join('');if(!w)return;
+  const el=$('mkCur'),shake=()=>{el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad')};
+  if(w.length<3){SND.bad();shake();toast('Words need 3 or more letters');return}
+  if(mk.found.has(w)){SND.miss();shake();toast('Already found');mk.cur=[];setTimeout(mkRender,350);return}
+  if(!mk.words.includes(w)){
+    if(mk.bset.has(w)){
+      if(mk.bfound.includes(w)){SND.miss();shake();toast('Bonus word already found');setTimeout(()=>{mk.cur=[];mkRender()},350);return}
+      const bp=w.length>=6?15:w.length>=5?10:5;mk.bfound.push(w);mk.cur=[];mkSave();ST.make.bonus=(ST.make.bonus||0)+1;saveST();
+      award(bp);SND.hint();buzz(20);toast(`⭐ Bonus word! +${bp}`,1200);mkRender();return}
+    SND.bad();shake();toast("That's not a word we know");setTimeout(()=>{mk.cur=[];mkRender()},450);return}
+  const base={3:10,4:15,5:20,6:30,7:40,8:50}[w.length]||50,p=Math.max(5,base-5*(mk.hints[w]||0));
+  mk.found.add(w);mk.last=w;mk.cur=[];mkSave();ST.make.words++;
+  if(mk.daily&&mk.found.size>=mk.goal)markDaily('make',`${mk.goal} words`);
+  let extra='';
+  if(mk.found.size===mk.words.length){ST.make.solved++;extra=award(p+50);SND.win();confetti();toast(`Puzzle complete! +${p+50} points`,2200)}
+  else{award(p);SND.good();buzz(20);toast(w.length===mk.base.length?`You found the big word! +${p}`:`+${p} points`,1100)}
+  saveST();mkRender();if(extra)$('mkDone').innerHTML+=`<div>${extra.replace(/^<br>/,'')}</div>`;
+}
+$('mkTiles').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b||b.disabled)return;mk.cur.push(+b.dataset.m);SND.tap();mkRender()});
+$('mkBack').onclick=()=>{if(mk.cur.length){mk.cur.pop();SND.back();mkRender()}};
+$('mkShuf').onclick=()=>{const cur=mk.cur.map(k=>mk.letters[k]);mk.letters=shuffle(mk.letters);
+  const used=new Set();mk.cur=cur.map(ch=>{const k=mk.letters.findIndex((c,j)=>c===ch&&!used.has(j));used.add(k);return k});SND.tap();mkRender()};
+$('mkEnter').onclick=mkEnter;
+$('mkBon').onclick=()=>{if(!mk.bfound.length)return;mk.bopen=!mk.bopen;SND.tap();mkRender()};
+$('mkHint').onclick=()=>{
+  const left=mk.words.filter(w=>!mk.found.has(w)&&(mk.hints[w]||0)<w.length-1);
+  if(!left.length){toast('No more hints for this puzzle');return}
+  const w=left.sort((a,b)=>(mk.hints[a]||0)-(mk.hints[b]||0)||a.length-b.length)[0];
+  mk.hints[w]=(mk.hints[w]||0)+1;mkSave();SND.hint();toast('A letter is revealed. That word is now worth 5 points less.',1800);mkRender();
+};
+$('mkNext').onclick=()=>{SND.tap();loadMake(mk.i+1)};
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.dlg.open')){if(e.key==='Escape')document.querySelectorAll('.dlg').forEach(d=>d.classList.remove('open'));return}
+  const k=e.key.toLowerCase();
+  if(screen==='make'&&mk){
+    if(k==='enter'){e.preventDefault();mkEnter()}else if(k==='backspace'){e.preventDefault();$('mkBack').click()}
+    else if(/^[a-z]$/.test(k)){const j=mk.letters.findIndex((c,i)=>c===k&&!mk.cur.includes(i));if(j>=0){mk.cur.push(j);SND.tap();mkRender()}}
+  }else if(screen==='scramble'&&sc&&!sc.busy){
+    if(k==='backspace'){e.preventDefault();const s=sc.slots.map((t,i)=>t!=null?i:-1).filter(i=>i>=sc.lock).pop();if(s!=null&&s>=0){sc.used[sc.slots[s]]=false;sc.slots[s]=null;SND.back();scRender()}}
+    else if(/^[a-z]$/.test(k)){const j=sc.tiles.findIndex((c,i)=>c===k&&!sc.used[i]);if(j>=0)scPlace(j)}
+  }
+});
+
+applyTheme(theme);lvUI();sndUI();go('home');
+let deferredInstall=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installBtn').hidden=false});
+$('installBtn').onclick=async()=>{if(!deferredInstall)return;deferredInstall.prompt();try{await deferredInstall.userChoice}catch(_){}deferredInstall=null;$('installBtn').hidden=true};
+addEventListener('appinstalled',()=>{$('installBtn').hidden=true;toast('Spellbound is installed! Find it on your home screen.',2600)});
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
